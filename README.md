@@ -1,6 +1,6 @@
 # Leaf — local React + Flask web app
 
-A local-first book reader based on the supplied Leaf HTML design and Book Reading App PRD. The frontend is a real React + TypeScript app using Vite. Flask provides an API; it does not receive book contents, personal reading history, or bookmarks. There are no user accounts or cross-device synchronization in this version.
+Leaf is a React and Flask book reader for PDF and TXT files. Register with a username and password to save your library, reading progress, bookmarks, preferences, and streaks in your account. You can open the same library from another browser connected to the same Leaf server.
 
 ## Requirements
 
@@ -35,7 +35,9 @@ npm run dev
 
 Open **http://localhost:5173**. Vite proxies `/api` requests to Flask on port 5000, so no CORS configuration is needed. On subsequent launches, `npm run dev` is enough after dependencies are installed.
 
-To stop either server, press Ctrl+C. The browser stores books by origin: keep using `http://localhost:5173`, not a different hostname or port, to see the same library.
+Choose **Create an account** to register, or **Continue as guest** to use the browser library. If you used Leaf before accounts were added, open guest mode at the original hostname and port to access your existing books and reading history. Guest data stays in the browser where it was created. You can upload the original files again from inside your account.
+
+To stop either server, press Ctrl+C. Account data is stored in `backend/instance/leaf.sqlite3` by default. Set `LEAF_DATABASE` to use a different SQLite file.
 
 ## Structure
 
@@ -43,12 +45,13 @@ To stop either server, press Ctrl+C. The browser stores books by origin: keep us
 Leaf/
   backend/
     app.py               # Flask routes and app factory
+    accounts.py          # sessions and private reading libraries
     config.py            # limits, port, feature configuration
     models.py            # typed API request and response models
     requirements.txt
     gunicorn.conf.py     # optional production settings
     load_test.py         # optional API load-test utility
-    tests/test_api.py
+    tests/               # API and account tests
   frontend/
     index.html
     package.json
@@ -68,6 +71,7 @@ Leaf/
         Shared.tsx
         Screens.tsx
         Reader.tsx
+        AccountScreen.tsx
     scripts/
       copy-pdf-assets.mjs
     tests/
@@ -76,7 +80,7 @@ Leaf/
 
 ## Implemented features
 
-Original Leaf layout, sample TXT books, book importing and searching, PDF/TXT reader, PDF zoom and TXT font/spacing controls, light/dark/sepia reader themes, bookmarks, saved position, daily goals and 7/30/100-day milestones. Imported files are capped at 100 MB per file by default (adjust `LEAF_MAX_UPLOAD_BYTES` on the backend). PDF pages render on demand using the installed PDF.js worker, not on Flask. Reading time counts when an open book is loaded and the tab is visible and focused; it is an estimate, not proof of attention. Password-protected or corrupt PDFs may not open. Scanned documents are displayed as images when PDF.js supports them; OCR is not implemented. Reading position and streaks are local browser data. Deleting site data removes the local library and progress. Multiple devices, accounts, database-backed synchronization, and importing data from the old standalone HTML are not included.
+Original Leaf layout, sample TXT books, book importing and searching, PDF/TXT reader, PDF zoom and TXT font/spacing controls, light/dark/sepia reader themes, bookmarks, saved position, daily goals and 7/30/100-day milestones. Imported files are capped at 100 MB per file by default (adjust `LEAF_MAX_UPLOAD_BYTES` on the backend). PDF pages render on demand using the installed PDF.js worker, not on Flask. Reading time counts when an open book is loaded and the tab is visible and focused; it is an estimate, not proof of attention. Password-protected or corrupt PDFs may not open. Scanned documents are displayed as images when PDF.js supports them; OCR is not implemented. Signed-in readers need a connection to save and open account books. Deleting site data clears the browser session and guest library. Account data is available again after logging in.
 
 ## Testing
 
@@ -98,20 +102,16 @@ Manual check: open the sample book, advance a page, bookmark it, return to the l
 
 ## Later hosting and 1,000-user target
 
-No hosting is needed now. The server is stateless: it returns config and validates file metadata, while PDF rendering and storage are performed by each user's browser. This avoids per-user file transfer/storage load. The Flask development server is not suitable for production. If hosting later on Linux/macOS, first run `npm run build` in frontend; Flask can serve the generated `frontend/dist` directory. Start a production WSGI server (from backend, virtual environment active):
+The Flask development server is for local use. A hosted instance needs persistent storage for the SQLite database and backups of that file. Leaf renders book pages in the browser and stores signed-in book files on the server. If hosting later on Linux/macOS, first run `npm run build` in frontend; Flask can serve the generated `frontend/dist` directory. Start a production WSGI server (from backend, virtual environment active):
 
 ```bash
 gunicorn -c gunicorn.conf.py app:app
 ```
 
-Put a reverse proxy with HTTPS and caching in front of Gunicorn. The example worker/thread counts are starting values, not capacity guarantees. Test only your own running server:
+Put a reverse proxy with HTTPS in front of Gunicorn and set `LEAF_SECURE_COOKIE=1`. Configure the proxy for the maximum book upload size. If all requests arrive from the same proxy IP, they share Leaf’s authentication rate limit. The example worker and thread counts are starting values. Test only your own running server:
 
 ```bash
 python3 load_test.py --requests 1000 --concurrency 50
 ```
 
-This tests 1,000 requests at up to 50 concurrent requests, not 1,000 simultaneous users. A real deployment must be tested on its actual hardware using a realistic arrival rate, peak traffic and static asset workload. If accounts or cloud storage are added, introduce authenticated server-side models and PostgreSQL, plus object storage for books, rather than relying on this local-first design.
-
-## Verification in the build environment
-
-Python syntax and API model validation were checked. TypeScript sources were transpiled for syntax checking and the dependency-free reading logic was tested. Full Flask integration tests and the Vite typecheck/build could not be run here because package downloads were blocked by DNS. First-run installation needs internet access. No browser or 1,000-user load test has been completed.
+This tests 1,000 requests with up to 50 concurrent requests. Test actual login, book upload, and reading traffic on the target hardware before estimating capacity.

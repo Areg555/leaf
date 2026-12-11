@@ -1,4 +1,4 @@
-"""Typed API models. User libraries and reading data remain in browser storage."""
+"""Typed API models for configuration and upload validation."""
 from dataclasses import dataclass, asdict
 from typing import Any
 

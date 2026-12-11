@@ -1,6 +1,7 @@
 """Flask API and optional production serving for Leaf."""
 from flask import Flask, jsonify, request, send_from_directory, abort
 from werkzeug.exceptions import HTTPException
+from accounts import init_accounts
 from config import Config
 from models import AppConfig, BookImport
 
@@ -10,6 +11,7 @@ def create_app(test_config=None):
     app.config.from_object(Config)
     if test_config:
         app.config.update(test_config)
+    init_accounts(app)
 
     def policy():
         return AppConfig(app.config['MAX_UPLOAD_BYTES'], app.config['GOAL_MINUTES'],
@@ -17,7 +19,7 @@ def create_app(test_config=None):
 
     @app.get('/api/health')
     def health():
-        return jsonify(status='ok', storage='browser')
+        return jsonify(status='ok', storage='account-and-browser')
 
     @app.get('/api/config')
     def config():

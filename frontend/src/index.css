@@ -27,3 +27,24 @@ button:disabled{opacity:.5;cursor:default;filter:none}
 .toast{max-width:min(450px,calc(100vw - 48px));overflow-wrap:anywhere}
 .reader-title h2{overflow-wrap:anywhere}
 @media(max-width:800px){.pdf-scroll{padding:8px}.reader-page{overflow-wrap:anywhere}.toast{bottom:14px;right:14px}}
+
+.account-page { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; }
+.account-panel { width: min(100%, 430px); padding: clamp(20px, 6vw, 36px); }
+.account-panel .brand { display: flex; margin: 0 0 22px; }
+.account-panel h1 { font: 34px/1.1 Georgia, serif; margin: 0; letter-spacing: -.8px; }
+.account-panel p { color: var(--muted); margin: 10px 0 22px; }
+.account-panel form { display: grid; gap: 7px; }
+.account-panel label { font-weight: 700; margin-top: 6px; }
+.account-panel input { width: 100%; padding: 10px 12px; border: 1px solid #b9c4b7; border-radius: 8px; background: var(--paper); color: var(--ink); }
+.account-panel small { color: #566456; }
+.account-panel form .btn { margin-top: 10px; }
+.account-panel .account-error { margin: 4px 0; color: #854821; }
+.account-actions { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-top: 20px; }
+.account-actions .textlink, .account-control .textlink { color: var(--green); }
+.account-control { min-width: 0; }
+.account-name { display: block; overflow-wrap: anywhere; }
+.sidebar-bottom .avatar { flex: none; }
+.mobile-account { display: none; }
+@media (max-width: 800px) {
+  .mobile-account { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -8px 0 15px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+}
