@@ -1,0 +1,2 @@
+import { Icon } from './Shared'
+export function Header({title, subtitle, eyebrow, upload, busy}: {title: string; subtitle: string; eyebrow: string; upload?:()=>void; busy?: boolean}) {return <header className="top"><div><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p className="sub">{subtitle}</p></div>{upload&&<button className="btn" disabled={busy} onClick={upload}><Icon name="plus"/>{busy?'Importing…':'Add book'}</button>}</header>}

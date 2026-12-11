@@ -1,0 +1,5 @@
+import type { ReactNode } from 'react'
+import type { Screen } from '../types'
+import { Icon } from './Shared'
+const NAV: [Exclude<Screen,'reader'>,string][] = [['home','Home'],['library','My library'],['streaks','Reading streaks'],['settings','Settings']]
+export function Sidebar({screen,back,navigate,accountName,controls}: {screen:Screen;back:Exclude<Screen,'reader'>;navigate:(s:Exclude<Screen,'reader'>)=>void;accountName:string;controls:ReactNode}) {return <aside className="side"><div className="brand"><span className="brand-mark"><Icon name="leaf"/></span>leaf<span style={{color:'#9aa78f'}}>.</span></div><div className="navlabel">YOUR SPACE</div><nav className="nav" aria-label="Main navigation">{NAV.map(([id,title])=><button key={id} className={screen===id||screen==='reader'&&back===id?'active':''} aria-current={screen===id?'page':undefined} onClick={()=>navigate(id)}><Icon name={id}/><span>{title}</span></button>)}</nav><div className="sidebar-bottom"><span className="avatar" aria-hidden="true">{accountName[0].toUpperCase()}</span><div className="account-control"><b className="account-name">{accountName}</b>{controls}</div></div></aside>}

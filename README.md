@@ -115,3 +115,7 @@ python3 load_test.py --requests 1000 --concurrency 50
 ```
 
 This tests 1,000 requests with up to 50 concurrent requests. Test actual login, book upload, and reading traffic on the target hardware before estimating capacity.
+
+### Frontend routing and structure
+
+The frontend uses React Router with browser history. Run `npm install` in `frontend` to install the new router dependency and update the lockfile before using `npm run dev` (or `npm ci` on subsequent installs). Pages live in `src/pages`, shared UI in `src/components`, session handling in `src/auth`, and reading state in `src/hooks`. For production hosting, configure the server to serve `index.html` for frontend routes such as `/library` and `/reader/:bookId`, while preserving API routes.

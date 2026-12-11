@@ -1,0 +1,9 @@
+import { useState } from 'react'
+import type { Book, Format, Mode, Policy, Settings, State } from '../types'
+import { currentStreak, longestStreak, readingMinutes, progress, position } from '../reading'
+import { Cover, Goal, Icon, Progress, Shelf, StreakPanel, Week } from '../components/Shared'
+import { Header } from '../components/Header'
+export function Streaks({state,policy}: {state:State;policy:Policy}) {
+  const current=currentStreak(state.days),longest=longestStreak(state.days)
+  return <><Header title="Reading streaks" subtitle="Small steps build lasting reading habits." eyebrow="Your reading habit"/><div className="stats"><div className="panel stat"><span className="tiny">CURRENT STREAK</span><strong style={{color:'#c66f34'}}>{current} days</strong><p>Consecutive goal days</p></div><div className="panel stat"><span className="tiny">LONGEST STREAK</span><strong>{longest} days</strong><p>Your personal best</p></div><div className="panel stat"><span className="tiny">TODAY'S READING</span><strong>{readingMinutes(state)} min</strong><p>of {state.settings.goal} minute goal</p></div></div><div className="panel" style={{marginBottom:20}}><div className="section-title"><h2>Daily activity</h2><span className="tiny">LAST 7 DAYS</span></div><Week state={state}/><div style={{marginTop:24}}><Goal state={state}/></div><p className="tiny" style={{marginBottom:0}}>Reading time counts while a book is open in the active tab. Meet your daily goal to count a streak day.</p></div><div className="panel"><div className="section-title"><h2>Your milestones</h2><span className="tiny">{policy.milestones.filter(n=>longest>=n).length} of {policy.milestones.length} earned</span></div><div className="milestones">{policy.milestones.map(n=><div key={n} className={`milestone ${longest>=n?'earned':''}`}><Icon name="trophy"/><strong>{n} days</strong><span>{longest>=n?'Earned':'Not yet unlocked'}</span></div>)}</div></div></>
+}

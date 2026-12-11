@@ -4,7 +4,7 @@ import type { Book, Position, Settings, State } from '../types'
 import { progress, readingMinutes, textPages } from '../reading'
 import { sampleText } from '../samples'
 import { Icon, Progress } from './Shared'
-import { MODES, modeLabel } from './Screens'
+import { MODES, modeLabel } from '../readingModes'
 
 type Loaded = { kind:'text'; pages:string[] } | { kind:'pdf'; doc:PDFDocumentProxy }
 function PdfPage({doc,page,zoom,mode,onError}: {doc:PDFDocumentProxy;page:number;zoom:number;mode:string;onError:(s:string)=>void}) {

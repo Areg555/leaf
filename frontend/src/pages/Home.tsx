@@ -1,0 +1,10 @@
+import { useState } from 'react'
+import type { Book, Format, Mode, Policy, Settings, State } from '../types'
+import { currentStreak, longestStreak, readingMinutes, progress, position } from '../reading'
+import { Cover, Goal, Icon, Progress, Shelf, StreakPanel, Week } from '../components/Shared'
+import { Header } from '../components/Header'
+export function Home({signedIn,books,state,open,library,streaks,upload,busy}: {signedIn:boolean; books: Book[]; state: State; open:(id:string)=>void; library:()=>void; streaks:()=>void; upload:()=>void; busy:boolean}) {
+  const b = books.find(x=>x.id===state.last)||books[0]
+  const p = b&&position(state,b)
+  return <><Header title="Your reading space" subtitle="Make a little time for a good book." eyebrow="Your personal library" upload={upload} busy={busy}/><div className="dashboard"><div className="hero panel"><div className="section-title"><h2>Continue reading</h2>{b&&<span className="tag" style={{background:'#f5f6ee'}}>{b.sample?'SAMPLE BOOK':b.type}</span>}</div>{b&&p?<div className="hero-content"><Cover book={b}/><div className="hero-info"><h3>{b.title}</h3><p>{b.author}</p><Progress value={progress(b,p)}/><div className="progressmeta"><span>{progress(b,p)}% complete</span><span>Page {p.page}{(p.total||b.total)>0?` of ${p.total||b.total}`:''}</span></div><button className="btn" onClick={()=>open(b.id)}><Icon name="book"/>{p.page>1?'Continue reading':'Start reading'}<Icon name="arrow"/></button></div></div>:<div className="empty">Add your first book to get started.</div>}</div><StreakPanel state={state} onOpen={streaks}/><div className="library-home"><div className="section-title"><h2>My library <span className="tiny" style={{fontWeight:500,marginLeft:6}}>{books.length} books</span></h2><button className="textlink" onClick={library}>View all books →</button></div><Shelf books={books.slice(0,4)} state={state} open={open}/><div className="note"><Icon name="book"/>{signedIn?'Upload a PDF or TXT to save it to your account.':'Upload a PDF or TXT to save it on this device.'}</div></div></div></>
+}

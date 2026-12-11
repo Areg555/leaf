@@ -1,0 +1,10 @@
+import { useState } from 'react'
+import type { Book, Format, Mode, Policy, Settings, State } from '../types'
+import { currentStreak, longestStreak, readingMinutes, progress, position } from '../reading'
+import { Cover, Goal, Icon, Progress, Shelf, StreakPanel, Week } from '../components/Shared'
+import { Header } from '../components/Header'
+export function Library({books,state,open,upload,importFiles,busy,policy}: {books:Book[];state:State;open:(id:string)=>void;upload:()=>void;importFiles:(files:FileList)=>void;busy:boolean;policy:Policy}) {
+  const [query,setQuery]=useState(''),[filter,setFilter]=useState<'all'|Format>('all'),[drag,setDrag]=useState(false)
+  const results=books.filter(b=>(filter==='all'||b.type===filter)&&`${b.title} ${b.author}`.toLowerCase().includes(query.toLowerCase()))
+  return <><Header title="My library" subtitle="All your books, in one place." eyebrow="Your collection" upload={upload} busy={busy}/><div className={`upload-box ${drag?'drag':''}`} onDragOver={e=>{e.preventDefault();setDrag(true)}} onDragLeave={()=>setDrag(false)} onDrop={e=>{e.preventDefault();setDrag(false);if(!busy)importFiles(e.dataTransfer.files)}}><h3>Bring your own books</h3><p>Drag and drop PDF or TXT files here, or choose files from your device. Up to {Math.floor(policy.maxUploadBytes/1048576)} MB per book.</p><button className="btn small secondary" onClick={upload} disabled={busy}><Icon name="plus"/>{busy?'Importing…':'Choose files'}</button></div><div className="toolbar"><input className="search" placeholder="Search your books..." aria-label="Search books" value={query} onChange={e=>setQuery(e.target.value)}/><select className="select" aria-label="Filter by format" value={filter} onChange={e=>setFilter(e.target.value as typeof filter)}><option value="all">All formats</option><option value="PDF">PDF</option><option value="TXT">TXT</option></select></div>{results.length?<Shelf books={results} state={state} open={open}/>:<div className="panel empty">No books match your search.</div>}</>
+}
