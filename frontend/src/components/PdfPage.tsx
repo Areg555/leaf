@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
+import type { PointerEvent } from 'react'
 import type { PDFDocumentProxy, RenderTask, TextLayer } from 'pdfjs-dist'
 import type { HighlightRect, Mode, PdfHighlight } from '../types'
 
 const PAGE_UNITS = 10_000
 const MAX_RECTS = 256
+
+function keepSelection(event: PointerEvent<HTMLButtonElement>) {
+  if (event.pointerType === 'mouse') event.preventDefault()
+}
 
 type PageProps = {
   doc: PDFDocumentProxy
@@ -67,10 +72,11 @@ function PageContent({
   const frame = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const textRef = useRef<HTMLDivElement>(null)
-  const actionRef = useRef<HTMLButtonElement>(null)
+  const toolbarAction = useRef<HTMLButtonElement>(null)
+  const floatingAction = useRef<HTMLButtonElement>(null)
   const [rendering, setRendering] = useState(true)
   const [hasText, setHasText] = useState<boolean | null>(null)
-  const [selection, setSelection] = useState<{ range: Range; x: number; y: number } | null>(null)
+  const [selection, setSelection] = useState<{ range: Range; anchor: { x: number; y: number } | null } | null>(null)
 
   useEffect(() => {
     const canvas = canvasRef.current!
@@ -133,17 +139,17 @@ function PageContent({
       const current = window.getSelection()
       const text = textRef.current
       if (!current?.rangeCount || current.isCollapsed || !text?.contains(current.anchorNode)
-          || !text.contains(current.focusNode)) {
-        if (!actionRef.current || document.activeElement !== actionRef.current) setSelection(null)
+          || !text.contains(current.focusNode) || !current.toString().trim()) {
+        const active = document.activeElement
+        if (active !== toolbarAction.current && active !== floatingAction.current) setSelection(null)
         return
       }
       const range = current.getRangeAt(0)
       const rect = range.getBoundingClientRect()
       const x = Math.max(85, Math.min(window.innerWidth - 85, (rect.left + rect.right) / 2))
       const y = rect.bottom + 50 <= window.innerHeight ? rect.bottom + 8 : Math.max(4, rect.top - 46)
-      setSelection(rect.bottom > 0 && rect.top < window.innerHeight && current.toString().trim()
-        ? { range: range.cloneRange(), x, y }
-        : null)
+      const visible = rect.bottom > 0 && rect.top < window.innerHeight && rect.right > 0 && rect.left < window.innerWidth
+      setSelection({ range: range.cloneRange(), anchor: visible ? { x, y } : null })
     }
     document.addEventListener('selectionchange', updateSelection)
     window.addEventListener('scroll', updateSelection, true)
@@ -168,6 +174,11 @@ function PageContent({
   }
 
   return <>
+    <div className="pdf-highlight-toolbar">
+      <button type="button" ref={toolbarAction} className="btn small"
+        disabled={!selection} onPointerDown={keepSelection} onClick={saveHighlight}>Highlight text</button>
+      <span>{hasText === false ? 'This page has no selectable text.' : 'Select text on the page to highlight it.'}</span>
+    </div>
     <div className="pdf-page-frame" ref={frame}>
       <canvas ref={canvasRef} aria-label={`PDF page ${page}`} role="img"/>
       <div className="pdf-highlight-layer" aria-hidden="true">
@@ -183,10 +194,9 @@ function PageContent({
       <div ref={textRef} className="pdf-text-layer"/>
     </div>
     {rendering && <div className="reader-loading" role="status">Rendering page…</div>}
-    {hasText === false && <div className="reader-loading">Text selection is unavailable on this page.</div>}
-    {selection && <button type="button" ref={actionRef} className="btn small pdf-highlight-action"
-      style={{ left: selection.x, top: selection.y }}
-      onPointerDown={event => { if (event.pointerType === 'mouse') event.preventDefault() }}
+    {selection?.anchor && <button type="button" ref={floatingAction} className="btn small pdf-highlight-action"
+      style={{ left: selection.anchor.x, top: selection.anchor.y }}
+      onPointerDown={keepSelection}
       onClick={saveHighlight}>Highlight selection</button>}
   </>
 }
