@@ -1,4 +1,4 @@
-import type { Book, Format, Policy, Position, Settings, State } from './types'
+import type { Book, Format, PdfHighlight, Policy, Position, Settings, State } from './types'
 export async function fetchPolicy(): Promise<Policy> {
   const r = await fetch('/api/config', { signal: AbortSignal.timeout(4000) })
   if (!r.ok) throw new Error('Backend unavailable')
@@ -74,7 +74,9 @@ export async function deleteAccountBook(account: Account, id: string) {
 
 export type ProgressPatch = {
   settings?: Partial<Settings>
-  positions?: Record<string, Partial<Position>>
+  positions?: Record<string, Partial<Omit<Position, 'highlights'>> & {
+    highlights?: Record<string, PdfHighlight | null>
+  }>
   days?: State['days']
   last?: State['last']
 }

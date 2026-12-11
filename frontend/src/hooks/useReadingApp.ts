@@ -19,7 +19,7 @@ export function useReadingApp({ account, initial, onExit, onExpired }: {
   const match = matchPath('/reader/:bookId', location.pathname)
   const readerId = match?.params.bookId ?? ''
   const screen: Screen = match ? 'reader' : location.pathname === '/library' ? 'library' : location.pathname === '/streaks' ? 'streaks' : location.pathname === '/settings' ? 'settings' : 'home'
-  const back = location.state?.from === 'library' ? 'library' : 'home'
+  const back: 'library' | 'home' = location.state?.from === 'library' ? 'library' : 'home'
   const [policy,setPolicy]=useState<Policy>(DEFAULT_POLICY),[apiOnline,setApiOnline]=useState(false),[storageError,setStorageError]=useState(false),[libraryReady,setLibraryReady]=useState(!!initial),[busy,setBusy]=useState(false),[readerReady,setReaderReady]=useState(false),[toast,setToast]=useState('')
   const [leaving, setLeaving] = useState(false)
   const { flush, syncError } = useAccountProgress(account, state, onExpired)

@@ -24,6 +24,36 @@ class AccountTests(unittest.TestCase):
     def account_headers(self, response):
         return {**self.request_headers, 'X-Leaf-Account': response.json['user']['id']}
 
+    def test_pdf_highlight_changes_preserve_other_highlights_and_bookmarks(self):
+        client = self.app.test_client()
+        headers = self.account_headers(self.auth(client))
+        book = '/api/library/books/' + self.book_id
+        response = client.put(book, headers=headers, data={
+            'file': (io.BytesIO(b'%PDF-1.7\n'), 'Story.pdf'),
+            'title': 'Story', 'type': 'PDF', 'style': 'botanical', 'total': '2',
+        })
+        self.assertEqual(response.status_code, 201)
+        first = '01234567-89ab-cdef-0123-456789abcdef'
+        second = 'fedcba98-7654-3210-fedc-ba9876543210'
+        passage = {'page': 2, 'text': 'A passage', 'rects': [[1000, 2000, 3500, 2300]]}
+
+        def save(position):
+            return client.patch('/api/library/progress', headers=headers,
+                                json={'positions': {self.book_id: position}})
+
+        self.assertEqual(save({'marks': [1], 'highlights': {first: passage}}).status_code, 204)
+        self.assertEqual(save({'highlights': {second: passage}}).status_code, 204)
+        self.assertEqual(save({'highlights': {first: None}}).status_code, 204)
+        self.assertEqual(save({'highlights': {second: {
+            **passage, 'rects': [[3500, 2000, 1000, 2300]],
+        }}}).status_code, 400)
+
+        restored = create_app(self.config).test_client()
+        headers = self.account_headers(self.auth(restored, 'login'))
+        position = restored.get('/api/library', headers=headers).json['state']['positions'][self.book_id]
+        self.assertEqual(position['highlights'], {second: passage})
+        self.assertEqual(position['marks'], [1])
+
     def test_registration_login_and_session_revocation(self):
         client = self.app.test_client()
         self.assertIsNone(client.get('/api/auth/session').json['user'])

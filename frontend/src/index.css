@@ -23,6 +23,43 @@ button:disabled{opacity:.5;cursor:default;filter:none}
 .reader-shell .pdf-scroll canvas{display:block;margin:0 auto;max-width:none;height:auto;background:white}
 .pdf-scroll.dark canvas{filter:invert(.9) hue-rotate(180deg)}
 .pdf-scroll.sepia canvas{filter:sepia(.65) brightness(.97)}
+.pdf-page-frame { position: relative; width: max-content; margin-inline: auto; overflow: hidden; }
+.pdf-highlight-layer, .pdf-text-layer { position: absolute; inset: 0; }
+.pdf-highlight-layer { pointer-events: none; }
+.pdf-highlight { position: absolute; background: rgb(255 201 51 / 48%); }
+.pdf-text-layer {
+  overflow: clip;
+  cursor: text;
+  user-select: text;
+  line-height: 1;
+  text-align: initial;
+  text-size-adjust: none;
+  transform-origin: 0 0;
+}
+.pdf-text-layer :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  transform-origin: 0 0;
+}
+.pdf-text-layer ::selection { background: rgb(72 124 206 / 40%); color: transparent; }
+.pdf-text-layer br::selection { background: transparent; }
+.pdf-text-layer[data-main-rotation="90"] { transform: rotate(90deg) translateY(-100%); }
+.pdf-text-layer[data-main-rotation="180"] { transform: rotate(180deg) translate(-100%, -100%); }
+.pdf-text-layer[data-main-rotation="270"] { transform: rotate(270deg) translateX(-100%); }
+.pdf-highlight-action { position: fixed; z-index: 20; transform: translateX(-50%); box-shadow: 0 3px 12px #0003; }
+.pdf-saved-highlights { margin-bottom: 12px; padding: 12px 16px; }
+.pdf-saved-highlights ul { margin: 0; padding: 0; list-style: none; }
+.pdf-saved-highlights li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding: 8px 0;
+}
+.pdf-saved-highlights li + li { border-top: 1px solid var(--line); }
+.pdf-saved-highlights li span { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.pdf-saved-highlights p { margin: 0; }
 .storage-warning{padding:10px 14px;margin-bottom:16px;border-radius:9px;background:#f9e8d9;color:#854821;font-size:12px}
 .toast{max-width:min(450px,calc(100vw - 48px));overflow-wrap:anywhere}
 .reader-title h2{overflow-wrap:anywhere}

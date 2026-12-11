@@ -253,6 +253,28 @@ def remove_book(book_id):
     return '', 204
 
 
+def validate_highlights(highlights):
+    if not isinstance(highlights, dict):
+        abort(400, 'Invalid PDF highlights.')
+    for key, highlight in highlights.items():
+        if not BOOK_ID.fullmatch(key):
+            abort(400, 'Invalid PDF highlight ID.')
+        if highlight is None:
+            continue
+        if not isinstance(highlight, dict) or highlight.keys() != {'page', 'text', 'rects'}:
+            abort(400, 'Invalid PDF highlight.')
+        page, text, rects = highlight['page'], highlight['text'], highlight['rects']
+        if (type(page) is not int or not 1 <= page <= 1_000_000
+                or not isinstance(text, str) or not 1 <= len(text) <= 300 or not text.strip()
+                or not isinstance(rects, list) or not 1 <= len(rects) <= 256):
+            abort(400, 'Invalid PDF highlight.')
+        for rect in rects:
+            if (not isinstance(rect, list) or len(rect) != 4
+                    or any(type(value) is not int or not 0 <= value <= 10_000 for value in rect)
+                    or rect[0] >= rect[2] or rect[1] >= rect[3]):
+                abort(400, 'Invalid PDF highlight coordinates.')
+
+
 def validate_patch(patch):
     if not isinstance(patch, dict) or patch.keys() - {'settings', 'positions', 'days', 'last'}:
         abort(400, 'Invalid reading progress.')
@@ -267,7 +289,7 @@ def validate_patch(patch):
         if not valid:
             abort(400, 'Invalid reading settings.')
     for position in patch.get('positions', {}).values():
-        if not isinstance(position, dict) or position.keys() - {'page', 'total', 'marks'}:
+        if not isinstance(position, dict) or position.keys() - {'page', 'total', 'marks', 'highlights'}:
             abort(400, 'Invalid book position.')
         for key in ('page', 'total'):
             if key in position and (type(position[key]) is not int or not 1 <= position[key] <= 1_000_000):
@@ -276,6 +298,8 @@ def validate_patch(patch):
             marks = position['marks']
             if not isinstance(marks, list) or any(type(n) is not int or not 1 <= n <= 1_000_000 for n in marks):
                 abort(400, 'Invalid bookmarks.')
+        if 'highlights' in position:
+            validate_highlights(position['highlights'])
     for key, day in patch.get('days', {}).items():
         try:
             if date.fromisoformat(key).isoformat() != key:
@@ -304,7 +328,16 @@ def save_progress():
         state['settings'].update(patch.get('settings', {}))
         for book_id, position in patch.get('positions', {}).items():
             if book_id in owned_books:
-                state['positions'].setdefault(book_id, {'page': 1, 'marks': []}).update(position)
+                saved_position = state['positions'].setdefault(book_id, {'page': 1, 'marks': []})
+                highlights = position.pop('highlights', {})
+                saved_position.update(position)
+                if highlights:
+                    saved_highlights = saved_position.setdefault('highlights', {})
+                    for key, highlight in highlights.items():
+                        if highlight is None:
+                            saved_highlights.pop(key, None)
+                        else:
+                            saved_highlights[key] = highlight
         for key, day in patch.get('days', {}).items():
             saved = state['days'].setdefault(key, {'seconds': 0, 'done': False})
             saved['seconds'] = max(saved['seconds'], day['seconds'])

@@ -2,7 +2,10 @@ export type Format = 'PDF' | 'TXT'
 export type Mode = 'light' | 'dark' | 'sepia'
 export type Screen = 'home' | 'library' | 'streaks' | 'settings' | 'reader'
 export type Book = { id: string; title: string; author: string; type: Format; style: string; total: number; sample?: boolean }
-export type Position = { page: number; marks: number[]; total?: number }
+// Left, top, right, and bottom in ten-thousandths of the displayed PDF page.
+export type HighlightRect = [number, number, number, number]
+export type PdfHighlight = { page: number; text: string; rects: HighlightRect[] }
+export type Position = { page: number; marks: number[]; total?: number; highlights?: Record<string, PdfHighlight> }
 export type Day = { seconds: number; done: boolean }
 export type Settings = { goal: number; mode: Mode; font: number; spacing: number; zoom: number }
 export type State = { settings: Settings; days: Record<string, Day>; positions: Record<string, Position>; last: string | null }

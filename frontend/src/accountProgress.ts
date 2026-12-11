@@ -16,9 +16,21 @@ function progressPatch(saved: State, current: State): ProgressPatch {
   for (const [id, position] of Object.entries(current.positions)) {
     const previous = saved.positions[id]
     if (previous === position) continue
-    positions[id] = Object.fromEntries(
-      Object.entries(position).filter(([key, value]) => value !== previous?.[key as keyof Position]),
+    const { highlights, ...reading } = position
+    const changes: NonNullable<ProgressPatch['positions']>[string] = Object.fromEntries(
+      Object.entries(reading).filter(([key, value]) => value !== previous?.[key as keyof Position]),
     )
+    if (highlights !== previous?.highlights) {
+      const entries: NonNullable<typeof changes.highlights> = {}
+      for (const [key, highlight] of Object.entries(highlights ?? {})) {
+        if (highlight !== previous?.highlights?.[key]) entries[key] = highlight
+      }
+      for (const key of Object.keys(previous?.highlights ?? {})) {
+        if (!highlights?.[key]) entries[key] = null
+      }
+      if (Object.keys(entries).length) changes.highlights = entries
+    }
+    if (Object.keys(changes).length) positions[id] = changes
   }
   if (Object.keys(positions).length) patch.positions = positions
   if (saved.last !== current.last) patch.last = current.last
