@@ -1,0 +1,67 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Book, Format, Policy, Position, Screen, Settings } from './types'
+import { DEFAULT_POLICY } from './types'
+import { SAMPLE_BOOKS } from './samples'
+import { addSeconds, dayKey, loadState, position, saveState, textPages } from './reading'
+import { deleteBook, listBooks, saveBook } from './storage'
+import { fetchPolicy, validateImport } from './api'
+import { Icon } from './components/Shared'
+import { Home, Library, SettingsScreen, Streaks } from './components/Screens'
+import { Reader } from './components/Reader'
+
+const NAV: [Exclude<Screen,'reader'>,string][] = [['home','Home'],['library','My library'],['streaks','Reading streaks'],['settings','Settings']]
+const STYLES=['botanical','dusk','night','clay','slate']
+
+export default function App() {
+  const [state,setState]=useState(loadState),[books,setBooks]=useState<Book[]>(SAMPLE_BOOKS),[screen,setScreen]=useState<Screen>('home'),[readerId,setReaderId]=useState(''),[back,setBack]=useState<Exclude<Screen,'reader'>>('home')
+  const [policy,setPolicy]=useState<Policy>(DEFAULT_POLICY),[apiOnline,setApiOnline]=useState(false),[storageError,setStorageError]=useState(false),[libraryReady,setLibraryReady]=useState(false),[busy,setBusy]=useState(false),[readerReady,setReaderReady]=useState(false),[toast,setToast]=useState('')
+  const uploadRef=useRef<HTMLInputElement>(null),toastTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined),importLock=useRef(false)
+  const notify=useCallback((message:string)=>{clearTimeout(toastTimer.current);setToast(message);toastTimer.current=setTimeout(()=>setToast(''),4000)},[])
+  useEffect(()=>()=>clearTimeout(toastTimer.current),[])
+  useEffect(()=>{let active=true;listBooks().then(items=>{if(active)setBooks([...items.reverse(),...SAMPLE_BOOKS])}).catch(()=>{if(active){setStorageError(true);notify('Browser library storage is unavailable.')}}).finally(()=>{if(active)setLibraryReady(true)});return()=>{active=false}},[notify])
+  useEffect(()=>{let active=true;const check=()=>fetchPolicy().then(p=>{if(active){setPolicy(p);setApiOnline(true)}}).catch(()=>{if(active)setApiOnline(false)});void check();const interval=setInterval(check,60000);return()=>{active=false;clearInterval(interval)}},[])
+  useEffect(()=>{try{saveState(state)}catch{setStorageError(true)}},[state])
+  useEffect(()=>{const flush=()=>{try{saveState(state)}catch{}};window.addEventListener('pagehide',flush);return()=>window.removeEventListener('pagehide',flush)},[state])
+  useEffect(()=>{if(screen!=='reader'||!readerReady)return;let previous=performance.now();const tick=setInterval(()=>{const now=performance.now(),elapsed=now-previous;previous=now;if(document.visibilityState==='visible'&&document.hasFocus()&&elapsed<2500)setState(s=>addSeconds(s,1))},1000);return()=>clearInterval(tick)},[screen,readerReady,readerId])
+  const todayDone=!!state.days[dayKey()]?.done
+  const previousDone=useRef(todayDone)
+  useEffect(()=>{if(todayDone&&!previousDone.current)notify('Daily reading goal reached!');previousDone.current=todayDone},[todayDone,notify])
+  const navigate=useCallback((next:Exclude<Screen,'reader'>)=>{setReaderReady(false);setReaderId('');setScreen(next);window.scrollTo(0,0)},[])
+  const open=(id:string)=>{if(screen!=='reader')setBack(screen==='library'?'library':'home');setReaderReady(false);setReaderId(id);setState(s=>({...s,last:id}));setScreen('reader');window.scrollTo(0,0)}
+  const updateSettings=useCallback((patch:Partial<Settings>)=>setState(s=>{const settings={...s.settings,...patch};const key=dayKey(),d=s.days[key];return {...s,settings,days:d&&d.seconds>=settings.goal*60?{...s.days,[key]:{...d,done:true}}:s.days}}),[])
+  const onPosition=useCallback((id:string,patch:Partial<Position>)=>setState(s=>({...s,positions:{...s.positions,[id]:{...(s.positions[id]||{page:1,marks:[]}),...patch}}})),[])
+  const onTotal=useCallback((id:string,total:number)=>setState(s=>{const p=s.positions[id]||{page:1,marks:[]};return {...s,positions:{...s.positions,[id]:{...p,total,page:Math.max(1,Math.min(p.page,total)),marks:p.marks.filter(n=>n<=total)}}}}),[])
+  const upload=()=>{if(!busy&&libraryReady)uploadRef.current?.click()}
+  const importFiles=async(files:FileList)=>{
+    if(importLock.current||!libraryReady)return
+    const selected=Array.from(files);if(!selected.length)return
+    importLock.current=true;setBusy(true)
+    let imported=0;const issues:string[]=[]
+    try{for(const file of selected){
+      const ext=file.name.split('.').pop()?.toUpperCase() as Format
+      if(!policy.allowedFormats.includes(ext)){issues.push(`${file.name}: only PDF and TXT are supported`);continue}
+      if(file.size<=0||file.size>policy.maxUploadBytes){issues.push(`${file.name}: empty or exceeds the size limit`);continue}
+      try{
+        const policyError=apiOnline?await validateImport(ext,file.size):null;if(policyError){issues.push(`${file.name}: ${policyError}`);continue}
+        if(ext==='PDF'&&!(await file.slice(0,1024).text()).includes('%PDF-')){issues.push(`${file.name}: not a valid PDF file`);continue}
+        const content=ext==='TXT'?await file.text():file
+        const book:Book={id:crypto.randomUUID(),title:file.name.replace(/\.[^.]+$/,''),author:'Imported book',type:ext,style:STYLES[(books.length+imported)%STYLES.length],total:typeof content==='string'?textPages(content).length:0}
+        await saveBook(book,content);setBooks(old=>[book,...old]);imported++
+      }catch(e){issues.push(`${file.name}: ${e instanceof Error?e.message:'Unable to save'}`)}
+    }}finally{setBusy(false);importLock.current=false;if(uploadRef.current)uploadRef.current.value=''}
+    if(imported)navigate('library')
+    notify([imported?`${imported} book${imported===1?'':'s'} imported`:'',...issues].filter(Boolean).join(' · ')||'No books imported.')
+  }
+  const current=books.find(b=>b.id===readerId)
+  const remove=async()=>{if(!current||current.sample||!window.confirm(`Delete "${current.title}" from this browser?`))return;try{await deleteBook(current.id);setBooks(old=>old.filter(b=>b.id!==current.id));setState(s=>{const positions={...s.positions};delete positions[current.id];return {...s,positions,last:s.last===current.id?null:s.last}});navigate('library');notify('Book deleted')}catch{notify('Could not delete this book.')}}
+  const controlsBusy=busy||!libraryReady
+  return <><div className="app"><aside className="side"><div className="brand"><span className="brand-mark"><Icon name="leaf"/></span>leaf<span style={{color:'#9aa78f'}}>.</span></div><div className="navlabel">YOUR SPACE</div><nav className="nav" aria-label="Main navigation">{NAV.map(([id,title])=><button key={id} className={screen===id||screen==='reader'&&back===id?'active':''} aria-current={screen===id?'page':undefined} onClick={()=>navigate(id)}><Icon name={id}/><span>{title}</span></button>)}</nav><div className="sidebar-bottom"><span className="avatar">L</span><div><b>Local reader</b><div className="tiny">Your private library</div></div></div></aside><main className={`main ${screen==='reader'?'reader-main':''}`}>
+    {storageError&&<div role="alert" className="storage-warning">Browser storage is unavailable. Some changes may not survive a reload.</div>}
+    {screen==='home'&&<Home books={books} state={state} open={open} library={()=>navigate('library')} streaks={()=>navigate('streaks')} upload={upload} busy={controlsBusy}/>}
+    {screen==='library'&&<Library books={books} state={state} open={open} upload={upload} importFiles={f=>void importFiles(f)} busy={controlsBusy} policy={policy}/>}
+    {screen==='streaks'&&<Streaks state={state} policy={policy}/>}
+    {screen==='settings'&&<SettingsScreen settings={state.settings} update={updateSettings} apiOnline={apiOnline} storageError={storageError}/>}
+    {screen==='reader'&&current&&<Reader key={current.id} book={current} pos={position(state,current)} state={state} onPosition={onPosition} onTotal={onTotal} updateSettings={updateSettings} onReady={setReaderReady} onBack={()=>navigate(back)} onDelete={()=>void remove()} notify={notify}/>}
+    {screen!=='reader'&&<div className="footerline">Leaf · A little reading every day.</div>}
+  </main></div><input type="file" ref={uploadRef} accept=".pdf,.txt,application/pdf,text/plain" multiple hidden onChange={e=>{if(e.target.files)void importFiles(e.target.files)}}/><div className={`toast ${toast?'show':''}`} role="status">{toast}</div></>
+}

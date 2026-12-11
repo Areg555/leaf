@@ -1,0 +1,8 @@
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+.env
+frontend/node_modules/
+frontend/dist/
+frontend/public/pdf-assets/
