@@ -1,4 +1,10 @@
 """Flask API and optional production serving for Lamphour."""
+import sys
+
+if __name__ == '__main__' and '--device-voices' not in sys.argv:
+    from local_runtime import prepare
+    prepare()
+
 from flask import Flask, jsonify, request, send_from_directory, abort
 from werkzeug.exceptions import HTTPException
 from accounts import init_accounts

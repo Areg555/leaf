@@ -4,7 +4,7 @@ Lamphour is a React and Flask book reader for PDF and TXT files. Register with a
 
 ## Requirements
 
-- Python 3.10 or newer
+- CPython 3.10–3.14 for the local English storytellers (3.14 tested on Intel macOS)
 - Node.js 22.12+ (or Node 20.19+)
 - npm and an internet connection for the first installation
 - A recent browser
@@ -17,13 +17,12 @@ Open the project folder in VS Code and run the following commands from its root.
 
 ```bash
 cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-python3 -m pip install -r requirements.txt
 python3 app.py
 ```
 
-The Flask API is now at `http://127.0.0.1:5000`. Visit `/api/health` to check it. Keep this terminal open. On later launches, you only need to activate the existing `.venv` and run `python3 app.py`.
+On Windows, use `py app.py`. The first launch creates a project virtual environment, installs the pinned speech engine, and downloads the checksum-verified Kokoro model (about 334 MiB). Allow the download to finish. Later launches reuse these files.
+
+The Flask API is now at `http://127.0.0.1:5000`. Visit `/api/health` to check it. Keep this terminal open. On later launches, run the same command.
 
 ### Terminal 2 — frontend
 
@@ -47,16 +46,13 @@ Pause and resume, skip sentences with the arrows, or drag the slider to another 
 
 Voice support depends on the browser and installed system voices. In browsers that support CSS custom highlights, the current sentence appears in green. PDF narration follows the text layer, so reading order may vary on multi-column pages. Image-only scans have no text to narrate.
 
-### Optional local English storytellers
+### Local English storytellers
 
-On localhost, Lamphour can read with George, Heart, Emma or Michael using Kokoro v1.0. George is the default when installed. After activating the backend virtual environment, run the following once from the backend directory, then restart Flask.
+After a clone or pull, start the local backend with `python3 app.py` from `backend`. Open the reader on localhost. In **Listen as audiobook**, choose **George · Storyteller**, Heart, Emma, or Michael. George is the default in a new browser. A browser that remembers a device voice keeps that selection until you change it.
 
-```bash
-python -m pip install -r requirements-voice.txt
-python setup_voice.py
-```
+Git tracks the launcher, speech engine version, model release URL and checksum. Each computer downloads its own model into `backend/instance` and installs packages in `backend/.venv-story`. The model license is included in the download. Both directories stay local. Once installed, the storyteller synthesizes passages offline.
 
-The model download is about 334 MiB and lives under `backend/instance`. Its license is included in that folder. The local Flask process synthesizes short passages, usually the current sentence and the next one, in memory. First playback can take a few seconds while the model loads. Subsequent listening requires no cloud service. Other languages, remote sites, and installations without the model can use browser voices.
+To run with only device voices, install `backend/requirements.txt` in your own virtual environment and start `python app.py --device-voices` from `backend`. Remote sites use browser voices.
 
 ## Highlights
 

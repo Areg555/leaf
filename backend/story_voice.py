@@ -16,10 +16,14 @@ VOICES = {'George': 26, 'Heart': 3, 'Emma': 21, 'Michael': 16}
 _generation = Lock()
 
 
+def model_installed(directory=MODEL):
+    return ((directory / 'espeak-ng-data').is_dir()
+            and all((directory / name).is_file() for name in ('model.onnx', 'voices.bin', 'tokens.txt')))
+
+
 def available():
     return (find_spec('sherpa_onnx') is not None and find_spec('numpy') is not None
-            and all((MODEL / name).exists() for name in (
-                'model.onnx', 'voices.bin', 'tokens.txt', 'espeak-ng-data')))
+            and model_installed())
 
 
 @lru_cache(maxsize=1)
