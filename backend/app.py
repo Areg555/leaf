@@ -1,7 +1,8 @@
-"""Flask API and optional production serving for Leaf."""
+"""Flask API and optional production serving for Lamphour."""
 from flask import Flask, jsonify, request, send_from_directory, abort
 from werkzeug.exceptions import HTTPException
 from accounts import init_accounts
+import story_voice
 from config import Config
 from models import AppConfig, BookImport
 
@@ -12,6 +13,7 @@ def create_app(test_config=None):
     if test_config:
         app.config.update(test_config)
     init_accounts(app)
+    app.add_url_rule('/api/narrate', view_func=story_voice.narrate, methods=['POST'])
 
     def policy():
         return AppConfig(app.config['MAX_UPLOAD_BYTES'], app.config['GOAL_MINUTES'],
@@ -23,7 +25,9 @@ def create_app(test_config=None):
 
     @app.get('/api/config')
     def config():
-        return jsonify(policy().to_dict())
+        return jsonify(**policy().to_dict(), aiConfigured=bool(app.config['OPENAI_API_KEY']),
+                       aiGuests=app.config['AI_GUESTS'],
+                       storyVoices=list(story_voice.VOICES) if story_voice.available() else [])
 
     @app.post('/api/books/validate')
     def validate_book():
@@ -53,16 +57,20 @@ def create_app(test_config=None):
             response.headers['Content-Security-Policy'] = (
                 "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
                 "img-src 'self' data: blob:; font-src 'self' data: blob:; "
-                "connect-src 'self'; worker-src 'self' blob:; object-src 'none'; "
+                "connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; "
                 "base-uri 'none'; frame-ancestors 'none'")
         return response
 
     @app.get('/')
-    def index():
+    @app.get('/library')
+    @app.get('/streaks')
+    @app.get('/settings')
+    @app.get('/reader/<book_id>')
+    def index(book_id=None):
         dist = app.config['FRONTEND_DIST']
         if (dist / 'index.html').is_file():
             return send_from_directory(dist, 'index.html')
-        return jsonify(message='Leaf API is running. Start Vite and open http://localhost:5173.'), 200
+        return jsonify(message='Lamphour API is running. Start Vite and open http://localhost:5173.'), 200
 
     @app.get('/<path:filename>')
     def frontend_asset(filename):

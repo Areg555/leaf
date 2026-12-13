@@ -1,21 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import type { PointerEvent } from 'react'
+import { SelectionActions } from './SelectionActions'
 import type { PDFDocumentProxy, RenderTask, TextLayer } from 'pdfjs-dist'
-import type { HighlightRect, Mode, PdfHighlight } from '../types'
+import type { Highlight, HighlightRect, Mode, PdfHighlight } from '../types'
 
 const PAGE_UNITS = 10_000
 const MAX_RECTS = 256
 
-function keepSelection(event: PointerEvent<HTMLButtonElement>) {
-  if (event.pointerType === 'mouse') event.preventDefault()
-}
-
 type PageProps = {
+  onSource: (element: HTMLElement | null) => void
   doc: PDFDocumentProxy
   page: number
   zoom: number
   mode: Mode
-  highlights: Record<string, PdfHighlight>
+  highlights: Record<string, Highlight>
+  onQuote: (quote: string, page: number) => void
   onHighlight: (highlight: PdfHighlight) => void
   onError: (message: string) => void
   notify: (message: string) => void
@@ -67,16 +65,19 @@ function selectionRects(range: Range, bounds: DOMRect) {
 }
 
 function PageContent({
-  doc, page, zoom, width, highlights, onHighlight, onError, notify,
+  onSource, doc, page, zoom, width, highlights, onHighlight, onQuote, onError, notify,
 }: Omit<PageProps, 'mode'> & { width: number }) {
   const frame = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const textRef = useRef<HTMLDivElement>(null)
-  const toolbarAction = useRef<HTMLButtonElement>(null)
-  const floatingAction = useRef<HTMLButtonElement>(null)
   const [rendering, setRendering] = useState(true)
   const [hasText, setHasText] = useState<boolean | null>(null)
-  const [selection, setSelection] = useState<{ range: Range; anchor: { x: number; y: number } | null } | null>(null)
+
+  useEffect(() => {
+    if (hasText === null) return
+    onSource(textRef.current)
+    return () => onSource(null)
+  }, [onSource, hasText])
 
   useEffect(() => {
     const canvas = canvasRef.current!
@@ -133,57 +134,27 @@ function PageContent({
     }
   }, [doc, page, zoom, width, onError])
 
-  useEffect(() => {
-    if (!hasText) return
-    function updateSelection() {
-      const current = window.getSelection()
-      const text = textRef.current
-      if (!current?.rangeCount || current.isCollapsed || !text?.contains(current.anchorNode)
-          || !text.contains(current.focusNode) || !current.toString().trim()) {
-        const active = document.activeElement
-        if (active !== toolbarAction.current && active !== floatingAction.current) setSelection(null)
-        return
-      }
-      const range = current.getRangeAt(0)
-      const rect = range.getBoundingClientRect()
-      const x = Math.max(85, Math.min(window.innerWidth - 85, (rect.left + rect.right) / 2))
-      const y = rect.bottom + 50 <= window.innerHeight ? rect.bottom + 8 : Math.max(4, rect.top - 46)
-      const visible = rect.bottom > 0 && rect.top < window.innerHeight && rect.right > 0 && rect.left < window.innerWidth
-      setSelection({ range: range.cloneRange(), anchor: visible ? { x, y } : null })
-    }
-    document.addEventListener('selectionchange', updateSelection)
-    window.addEventListener('scroll', updateSelection, true)
-    return () => {
-      document.removeEventListener('selectionchange', updateSelection)
-      window.removeEventListener('scroll', updateSelection, true)
-    }
-  }, [hasText])
-
-  function saveHighlight() {
-    if (!selection || !frame.current) return
-    const text = Array.from(selection.range.toString().replace(/\s+/g, ' ').trim()).slice(0, 300).join('')
-    const rects = selectionRects(selection.range, frame.current.getBoundingClientRect())
-    if (!text || !rects.length) return
+  function saveHighlight(range: Range) {
+    if (!frame.current) return false
+    const text = Array.from(range.toString().replace(/\s+/g, ' ').trim()).slice(0, 300).join('')
+    const rects = selectionRects(range, frame.current.getBoundingClientRect())
+    if (!text || !rects.length) return false
     if (rects.length > MAX_RECTS) {
       notify('Select a shorter passage to highlight.')
-      return
+      return false
     }
     onHighlight({ page, text, rects })
-    window.getSelection()?.removeAllRanges()
-    setSelection(null)
+    return true
   }
 
   return <>
-    <div className="pdf-highlight-toolbar">
-      <button type="button" ref={toolbarAction} className="btn small"
-        disabled={!selection} onPointerDown={keepSelection} onClick={saveHighlight}>Highlight text</button>
-      <span>{hasText === false ? 'This page has no selectable text.' : 'Select text on the page to highlight it.'}</span>
-    </div>
+    <SelectionActions format="PDF" source={textRef} page={page} hasText={hasText} onQuote={onQuote}
+      onHighlight={saveHighlight} notify={notify}/>
     <div className="pdf-page-frame" ref={frame}>
       <canvas ref={canvasRef} aria-label={`PDF page ${page}`} role="img"/>
       <div className="pdf-highlight-layer" aria-hidden="true">
-        {!rendering && Object.entries(highlights).filter(([, entry]) => entry.page === page).map(([id, entry]) => (
-          entry.rects.map(([left, top, right, bottom], index) => (
+        {!rendering && Object.entries(highlights).map(([id, entry]) => (
+          entry.page === page && 'rects' in entry && entry.rects.map(([left, top, right, bottom], index) => (
             <span key={`${id}:${index}`} className="pdf-highlight" style={{
               left: `${left / 100}%`, top: `${top / 100}%`,
               width: `${(right - left) / 100}%`, height: `${(bottom - top) / 100}%`,
@@ -191,12 +162,8 @@ function PageContent({
           ))
         ))}
       </div>
-      <div ref={textRef} className="pdf-text-layer"/>
+      <div data-page={page} ref={textRef} className="pdf-text-layer"/>
     </div>
     {rendering && <div className="reader-loading" role="status">Rendering page…</div>}
-    {selection?.anchor && <button type="button" ref={floatingAction} className="btn small pdf-highlight-action"
-      style={{ left: selection.anchor.x, top: selection.anchor.y }}
-      onPointerDown={keepSelection}
-      onClick={saveHighlight}>Highlight selection</button>}
   </>
 }

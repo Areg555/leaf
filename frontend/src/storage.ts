@@ -9,7 +9,7 @@ function database() {
     }
     req.onsuccess = () => { req.result.onversionchange = () => { req.result.close(); dbPromise = undefined }; resolve(req.result) }
     req.onerror = () => { dbPromise = undefined; reject(req.error) }
-    req.onblocked = () => { dbPromise = undefined; reject(new Error('Close other Leaf tabs and try again.')) }
+    req.onblocked = () => { dbPromise = undefined; reject(new Error('Close other Lamphour tabs and try again.')) }
   })
   return dbPromise
 }

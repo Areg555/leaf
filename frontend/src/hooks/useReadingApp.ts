@@ -68,7 +68,7 @@ export function useReadingApp({ account, initial, onExit, onExpired }: {
     notify([imported?`${imported} book${imported===1?'':'s'} imported`:'',...issues].filter(Boolean).join(' · ')||'No books imported.')
   }
   const current=books.find(b=>b.id===readerId)
-  const remove=async()=>{if(!current||current.sample||!window.confirm(`Delete "${current.title}" from your library?`))return;try{if(account) await deleteAccountBook(account,current.id);else await deleteBook(current.id);setBooks(old=>old.filter(b=>b.id!==current.id));setState(s=>{const positions={...s.positions};delete positions[current.id];return {...s,positions,last:s.last===current.id?null:s.last}});navigate('library');notify('Book deleted')}catch(error){if(error instanceof ApiError&&error.status===401)onExpired();else notify('Could not delete this book.')}}
+  const remove=async()=>{if(!current||current.sample||!window.confirm(`Delete "${current.title}" and its notebook entries from your library?`))return;try{if(account) await deleteAccountBook(account,current.id);else await deleteBook(current.id);setBooks(old=>old.filter(b=>b.id!==current.id));setState(s=>{const positions={...s.positions};delete positions[current.id];return {...s,positions,last:s.last===current.id?null:s.last}});navigate('library');notify('Book deleted')}catch(error){if(error instanceof ApiError&&error.status===401)onExpired();else notify('Could not delete this book.')}}
   const exit = async () => {
     if (leaving || busy) return
     if (!account) { onExit(); return }

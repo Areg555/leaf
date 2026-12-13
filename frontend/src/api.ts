@@ -1,4 +1,4 @@
-import type { Book, Format, PdfHighlight, Policy, Position, Settings, State } from './types'
+import type { Book, Format, NotebookEntry, Highlight, Policy, Position, Settings, State } from './types'
 export async function fetchPolicy(): Promise<Policy> {
   const r = await fetch('/api/config', { signal: AbortSignal.timeout(4000) })
   if (!r.ok) throw new Error('Backend unavailable')
@@ -17,25 +17,50 @@ export async function validateImport(format: Format, size: number): Promise<stri
 }
 
 export type Account = { id: string; username: string }
+export type ChatMessage = { role: 'user' | 'assistant'; content: string }
+
+export async function askLamphour(account: Account | null, question: string, excerpt: string,
+  history: ChatMessage[], signal: AbortSignal): Promise<string> {
+  const response = await accountRequest('/ai/chat', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question, excerpt, history: history.slice(-6).map(
+      ({role, content}) => ({role, content: content.slice(0, 2000)})
+    ) }), signal: AbortSignal.any([signal, AbortSignal.timeout(28000)]),
+  }, account ?? undefined)
+  const { answer } = await response.json()
+  if (typeof answer !== 'string' || !answer.trim()) throw new Error('Missing answer')
+  return answer
+}
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message) }
 }
 
+// Vite can reload the frontend before an older Flask process has restarted.
+let headerPrefix = 'X-Lamphour-'
+export function requestHeaders(account?: Account, write = true) {
+  const headers = new Headers()
+  if (write) headers.set(headerPrefix + 'Request', '1')
+  if (account) headers.set(headerPrefix + 'Account', account.id)
+  return headers
+}
+
 async function accountRequest(path: string, options: RequestInit = {}, account?: Account) {
-  const headers = new Headers(options.headers)
-  if (options.method && options.method !== 'GET') headers.set('X-Leaf-Request', '1')
-  if (account) headers.set('X-Leaf-Account', account.id)
+  const headers = requestHeaders(account, !!options.method && options.method !== 'GET')
+  new Headers(options.headers).forEach((value, key) => headers.set(key, value))
   const response = await fetch('/api' + path, { ...options, headers })
   if (!response.ok) {
     const body = await response.json().catch(() => null)
-    throw new ApiError(body?.error || 'The Leaf server could not complete this request.', response.status)
+    throw new ApiError(body?.error || 'The Lamphour server could not complete this request.', response.status)
   }
   return response
 }
 
 export async function getSession(): Promise<Account | null> {
-  return (await (await accountRequest('/auth/session', { signal: AbortSignal.timeout(4000) })).json()).user
+  const response = await accountRequest('/auth/session', { signal: AbortSignal.timeout(4000) })
+  const session = await response.json()
+  headerPrefix = session.lamphourHeaders ? 'X-Lamphour-' : 'X-Leaf-'
+  return session.user
 }
 
 export async function authenticate(mode: 'login' | 'register', username: string, password: string): Promise<Account> {
@@ -74,8 +99,9 @@ export async function deleteAccountBook(account: Account, id: string) {
 
 export type ProgressPatch = {
   settings?: Partial<Settings>
-  positions?: Record<string, Partial<Omit<Position, 'highlights'>> & {
-    highlights?: Record<string, PdfHighlight | null>
+  positions?: Record<string, Partial<Omit<Position, 'highlights' | 'notes'>> & {
+    notes?: Record<string, NotebookEntry | null>
+    highlights?: Record<string, Highlight | null>
   }>
   days?: State['days']
   last?: State['last']

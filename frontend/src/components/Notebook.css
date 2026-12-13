@@ -1,0 +1,139 @@
+.notebook-launch {
+  position: fixed;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  right: 24px;
+  z-index: 30;
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  background: var(--navy);
+  color: var(--paper);
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  box-shadow: 0 5px 18px #10254038;
+}
+.notebook-launch:hover { background: #253f61; }
+.notebook-launch .icon { width: 24px; height: 24px; }
+.toast[role="status"] { right: 90px; max-width: min(450px, calc(100vw - 108px)); }
+body:has(.notebook[open]) .notebook-launch { visibility: hidden; }
+.reader-footer { padding-right: 54px; }
+@media (max-width: 460px) {
+  .reader-footer { gap: 5px; }
+  .reader-footer .btn { padding: 9px; font-size: 12px; }
+  .reader-footer .btn .icon { display: none; }
+}
+@media (max-width: 365px) {
+  .reader-footer label { position: absolute; clip-path: inset(50%); }
+  .reader-footer input { width: 50px; }
+}
+.selection-actions {
+  position: fixed;
+  z-index: 51;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  background: var(--paper);
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  box-shadow: 0 5px 18px #10254033;
+  user-select: none;
+}
+.selection-actions button:first-child:not(:only-child) { background: #f7dc85; color: #493814; }
+.notebook {
+  position: fixed;
+  inset: 0 16px 0 auto;
+  margin: auto 0;
+  padding: 0;
+  width: min(406px, calc(100vw - 32px));
+  max-width: none;
+  max-height: none;
+  height: min(740px, calc(100dvh - 32px));
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 15px 65px #10254033;
+}
+.notebook::backdrop { background: #10254035; }
+.notebook-body { display: flex; flex-direction: column; height: 100%; }
+.notebook header, .note-filters, .note-actions, .note-jump {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.notebook header { padding: 18px 18px 14px 22px; color: var(--navy); }
+.notebook header > .icon { width: 24px; height: 24px; }
+.notebook h2 { font: 25px/1.25 Georgia, serif; letter-spacing: -.7px; margin: 0; }
+.note-icon {
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  padding: 8px;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+}
+.note-icon:hover { background: var(--soft); }
+.note-filters { padding: 0 22px 18px; border-bottom: 1px solid var(--line); }
+.note-filters select {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--ink);
+  background: var(--bg);
+  text-overflow: ellipsis;
+}
+.note-list, .note-form { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 22px; }
+.note-list article { padding: 14px 0 20px; }
+.note-list article + article { border-top: 1px solid var(--line); }
+.note-actions .icon { width: 16px; height: 16px; }
+.note-jump, .note-source, .note-form label { color: var(--navy); font-size: 13px; font-weight: 650; }
+.note-jump { min-width: 0; white-space: nowrap; background: transparent; gap: 5px; padding: 6px 0; }
+.note-jump span { text-overflow: ellipsis; overflow: hidden; }
+.note-jump:hover { text-decoration: underline; }
+.notebook blockquote, .note-list p, .note-source { overflow-wrap: anywhere; white-space: pre-wrap; margin: 9px 0 12px; }
+.notebook blockquote {
+  font: 17px/1.55 Georgia, serif;
+  border-left: 3px solid var(--amber);
+  background: #fff5e0;
+  padding: 12px 14px;
+  border-radius: 0 8px 8px 0;
+}
+.note-list p { line-height: 1.65; }
+.notebook .textlink { font-size: 13px; }
+.notebook footer { border-top: 1px solid var(--line); padding: 14px 22px; }
+.notebook .note-warning { padding: 10px 22px; background: #fff2d9; font-size: 13px; color: #873f21; }
+.notebook footer, .note-actions small { font-size: 12px; color: var(--muted); }
+.note-empty { margin: min(15dvh, 128px) auto 0; max-width: 255px; text-align: center; }
+.note-empty h3 { margin: 12px 0 8px; font: 21px Georgia, serif; }
+.note-empty p { margin: 0; color: var(--muted); }
+.note-form { padding-bottom: 22px; }
+.note-form blockquote { max-height: 28dvh; overflow-y: auto; }
+.note-form label { display: block; margin: 22px 0 7px; }
+.note-form textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 12px;
+  color: var(--ink);
+  background: white;
+  border: 1px solid #cac7c1;
+  border-radius: 10px;
+  font: inherit;
+  line-height: 1.6;
+  margin-bottom: 12px;
+}
+.note-form textarea:focus { outline: 2px solid var(--navy); }
+.note-form small { margin-right: auto; }
+body:has(.notebook[open]) { overflow: hidden; }
+@media (max-width: 800px) {
+  .notebook-launch { width: 46px; height: 46px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .notebook { right: 8px; width: min(406px, calc(100vw - 16px)); height: calc(100dvh - 16px); }
+  .note-form textarea { font-size: 16px; }
+  .note-filters, .note-list, .note-form { padding-inline: 16px; }
+}

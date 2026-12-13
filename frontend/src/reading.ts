@@ -1,4 +1,4 @@
-import type { Book, Position, Day, State } from './types'
+import type { Book, Highlight, Position, Day, State } from './types'
 import { DEFAULT_STATE } from './types'
 const STATE_KEY = 'leaf:react-state:v1'
 export function loadState(): State {
@@ -52,4 +52,22 @@ export function textPages(text: string): string[] {
     pages.push(text.slice(start, end)); start = end
   }
   return pages.length ? pages : ['']
+}
+
+// Combine overlapping marks for display only. Each saved entry remains removable.
+export function markedRanges(text: string, page: number, highlights: Highlight[]) {
+  const ranges: { start: number; end: number }[] = []
+  for (const item of highlights) {
+    if (item.page !== page || !('start' in item) || item.start < 0 || !item.text
+        || !text.startsWith(item.text, item.start)) continue
+    ranges.push({ start: item.start, end: item.start + item.text.length })
+  }
+  ranges.sort((a, b) => a.start - b.start)
+  const merged: typeof ranges = []
+  for (const range of ranges) {
+    const previous = merged.at(-1)
+    if (previous && range.start <= previous.end) previous.end = Math.max(previous.end, range.end)
+    else merged.push(range)
+  }
+  return merged
 }

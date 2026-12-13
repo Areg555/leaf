@@ -1,0 +1,152 @@
+.account-page {
+  display: grid;
+  min-height: 100vh;
+  min-height: 100svh;
+  place-items: center;
+  background: var(--paper);
+}
+
+.account-entry {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  color: var(--ink);
+}
+
+.reading-nook {
+  position: relative;
+  place-self: stretch;
+  background: #041122;
+  overflow: hidden;
+}
+.reading-nook img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 92% 18%;
+}
+.reading-nook p {
+  position: absolute;
+  bottom: 10%;
+  width: 100%;
+  margin: 0;
+  text-align: center;
+  font: italic clamp(20px, 2.55vw, 54px)/1.2 Georgia, serif;
+  color: #fff7e7;
+  text-shadow: 0 1px 6px #041122;
+}
+
+.account-panel {
+  width: min(76%, 590px);
+  padding-block: 1.1em 2.4em;
+  font-size: clamp(16px, min(1.55vw, 2.35vh), 24px);
+  color: #445062;
+}
+.account-panel .brand {
+  display: flex;
+  font-size: 3em;
+  margin: 0 0 .62em -.09em;
+  gap: .19em;
+}
+.account-panel h1 {
+  font: 2.75em/1.1 Georgia, serif;
+  color: var(--ink);
+  margin: 0;
+  letter-spacing: -.02em;
+}
+.account-panel > p { font-size: 1.1em; margin: .3em 0 1.1em; }
+.account-panel form { display: grid; gap: .34em; }
+.account-panel label { color: var(--ink); font-weight: 650; font-size: .95em; }
+.account-panel label:not(:first-child) { margin-top: .5em; }
+.account-field {
+  position: relative;
+  color: #606369;
+}
+.account-field input {
+  display: block;
+  width: 100%;
+  height: max(48px, 2.75em);
+  border: 1px solid #909296;
+  border-radius: .46em;
+  background: #fff;
+  color: var(--ink);
+  padding: 0 .8em 0 2.85em;
+}
+.account-field #password { padding-right: 3em; }
+.account-field .icon { width: 1.45em; height: 1.45em; }
+.account-field > .icon {
+  position: absolute;
+  top: 50%;
+  left: .85em;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.account-field button {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: inherit;
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 100%;
+  width: max(44px, 3.15em);
+  border-radius: .46em;
+}
+.account-field button:hover { color: var(--ink); }
+.account-panel small { font-size: .8em; }
+.account-panel .account-error { color: #9a3720; margin: .25em 0; font-size: .9em; }
+.account-panel .btn {
+  width: 100%;
+  min-height: max(50px, 2.45em);
+  padding: .4em;
+  gap: .55em;
+  border-radius: .39em;
+  font: bold 1.2em/1.2 Georgia, serif;
+  letter-spacing: -.02em;
+  transition: background-color .18s;
+}
+.account-panel form .btn { margin-top: .75em; }
+.account-panel .btn .icon { width: 1.25em; height: 1.25em; }
+.account-panel form .btn .icon { stroke-width: 2; }
+.account-actions { text-align: center; margin-top: .95em; }
+.account-actions .textlink {
+  margin-left: .2em;
+  color: var(--ochre);
+  text-decoration: underline;
+  text-underline-offset: .18em;
+  font-size: inherit;
+}
+.account-actions .textlink:hover { color: var(--ink); }
+.account-divider { display: flex; align-items: center; gap: 1em; margin-block: 1em; }
+.account-divider::before, .account-divider::after { content: ""; flex: 1; height: 1px; background: #a6a4a1; }
+.account-panel .guest-button { background: transparent; border: 1px solid #797e86; color: var(--ink); }
+.account-panel .guest-button:hover { background: var(--soft); filter: none; }
+
+@media (min-aspect-ratio: 8/5) {
+  .reading-nook p { bottom: 4%; }
+}
+@media (min-aspect-ratio: 9/5) {
+  .reading-nook img { object-position: center 80%; }
+  .reading-nook p { bottom: 7%; }
+}
+@media (max-width: 960px) {
+  .account-panel { width: 85%; }
+}
+@media (max-width: 760px) {
+  .account-entry { grid-template-columns: 1fr; grid-template-rows: 45vw 1fr; }
+  .reading-nook img { object-position: center; }
+  .reading-nook p { display: none; }
+  .account-panel { width: min(100% - 44px, 430px); padding-block: 24px 32px; }
+  .account-panel .brand { font-size: 2.1em; margin-bottom: .55em; }
+  .account-panel h1 { font-size: 2.2em; }
+  .account-panel > p { font-size: 1em; }
+  .account-actions, .account-divider { font-size: .9em; }
+}
+@media (max-width: 760px) and (max-height: 740px) {
+  .account-panel { padding-block: 14px; }
+  .account-panel .brand { font-size: 1.8em; margin-bottom: .32em; }
+  .account-panel h1 { font-size: 1.9em; }
+  .account-panel > p { margin-bottom: .5em; font-size: .94em; }
+  .account-divider { margin-block: .6em; }
+  .account-actions { margin-top: .6em; }
+}

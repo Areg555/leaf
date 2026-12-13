@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import type { Book, Format, Mode, Policy, Settings, State } from '../types'
-import { currentStreak, longestStreak, readingMinutes, progress, position } from '../reading'
-import { Cover, Goal, Icon, Progress, Shelf, StreakPanel, Week } from '../components/Shared'
+import type { Book, Format, Policy, State } from '../types'
+import { Icon, Shelf } from '../components/Shared'
 import { Header } from '../components/Header'
 export function Library({books,state,open,upload,importFiles,busy,policy}: {books:Book[];state:State;open:(id:string)=>void;upload:()=>void;importFiles:(files:FileList)=>void;busy:boolean;policy:Policy}) {
   const [query,setQuery]=useState(''),[filter,setFilter]=useState<'all'|Format>('all'),[drag,setDrag]=useState(false)

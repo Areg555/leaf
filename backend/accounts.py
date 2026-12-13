@@ -10,7 +10,9 @@ from datetime import date
 from pathlib import Path
 
 from flask import Blueprint, Response, abort, current_app, g, jsonify, request
+from request_headers import client_header
 from werkzeug.security import check_password_hash, generate_password_hash
+from assistant import reply, validate_chat
 
 accounts = Blueprint('accounts', __name__, url_prefix='/api')
 COOKIE = 'leaf_session'
@@ -58,6 +60,9 @@ def init_accounts(app):
             CREATE TABLE IF NOT EXISTS auth_attempts (
                 ip TEXT PRIMARY KEY, window INTEGER NOT NULL, attempts INTEGER NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS ai_usage (
+                minute INTEGER PRIMARY KEY, attempts INTEGER NOT NULL
+            );
         """)
     app.register_blueprint(accounts)
 
@@ -73,7 +78,7 @@ def token_hash(token):
 @accounts.before_request
 def session_user():
     # The custom header requires a same-origin request or a CORS preflight.
-    if request.method not in ('GET', 'HEAD', 'OPTIONS') and request.headers.get('X-Leaf-Request') != '1':
+    if request.method not in ('GET', 'HEAD', 'OPTIONS') and client_header('Request') != '1':
         abort(403)
     g.user = None
     token = request.cookies.get(COOKIE)
@@ -88,9 +93,31 @@ def session_user():
 
 def user_id():
     # A tab left open after switching accounts must never write to the new account.
-    if g.user is None or request.headers.get('X-Leaf-Account') != g.user['id']:
+    if g.user is None or client_header('Account') != g.user['id']:
         abort(401, 'Your session has changed. Sign in again.')
     return g.user['id']
+
+
+@accounts.post('/ai/chat')
+def chat():
+    config = current_app.config
+    if not config['OPENAI_API_KEY']:
+        abort(503, 'Lamphour AI needs an OpenAI key. Set OPENAI_API_KEY on the Flask server and restart it.')
+    if not config['AI_GUESTS'] or client_header('Account'):
+        user_id()
+    request.max_content_length = 96 * 1024
+    messages = validate_chat(request.get_json(silent=True))
+    # A shared budget protects the server key even across workers and new accounts.
+    minute = int(time.time()) // 60
+    with connect() as db:
+        db.execute('DELETE FROM ai_usage WHERE minute < ?', (minute - minute % 1440,))
+        db.execute('INSERT INTO ai_usage VALUES (?, 1) ON CONFLICT(minute) '
+                   'DO UPDATE SET attempts = attempts + 1', (minute,))
+        if db.execute('SELECT SUM(attempts) FROM ai_usage').fetchone()[0] > config['AI_DAILY_LIMIT']:
+            abort(429, 'Lamphour AI has reached its daily limit. Try again tomorrow.')
+        if db.execute('SELECT attempts FROM ai_usage WHERE minute = ?', (minute,)).fetchone()[0] > 10:
+            abort(429, 'Lamphour AI is busy. Try again in a minute.')
+    return jsonify(answer=reply(messages))
 
 
 def credentials():
@@ -167,7 +194,7 @@ def login():
 
 @accounts.get('/auth/session')
 def session_info():
-    return jsonify(user=dict(g.user) if g.user else None)
+    return jsonify(user=dict(g.user) if g.user else None, lamphourHeaders=True)
 
 
 @accounts.post('/auth/logout')
@@ -255,17 +282,27 @@ def remove_book(book_id):
 
 def validate_highlights(highlights):
     if not isinstance(highlights, dict):
-        abort(400, 'Invalid PDF highlights.')
+        abort(400, 'Invalid highlights.')
     for key, highlight in highlights.items():
         if not BOOK_ID.fullmatch(key):
-            abort(400, 'Invalid PDF highlight ID.')
+            abort(400, 'Invalid highlight ID.')
         if highlight is None:
             continue
-        if not isinstance(highlight, dict) or highlight.keys() != {'page', 'text', 'rects'}:
-            abort(400, 'Invalid PDF highlight.')
-        page, text, rects = highlight['page'], highlight['text'], highlight['rects']
+        if not isinstance(highlight, dict):
+            abort(400, 'Invalid highlight.')
+        page, text = highlight.get('page'), highlight.get('text')
         if (type(page) is not int or not 1 <= page <= 1_000_000
-                or not isinstance(text, str) or not 1 <= len(text) <= 300 or not text.strip()
+                or not isinstance(text, str) or not text.strip()):
+            abort(400, 'Invalid highlight.')
+        if highlight.keys() == {'page', 'text', 'start'}:
+            # TXT pages break at 1,600 JS code units plus a possible trailing separator.
+            start = highlight['start']
+            units = len(text.encode('utf-16-le', errors='surrogatepass')) // 2
+            if type(start) is not int or start < 0 or start + units > 1601:
+                abort(400, 'Invalid text highlight.')
+            continue
+        rects = highlight.get('rects')
+        if (highlight.keys() != {'page', 'text', 'rects'} or len(text) > 300
                 or not isinstance(rects, list) or not 1 <= len(rects) <= 256):
             abort(400, 'Invalid PDF highlight.')
         for rect in rects:
@@ -273,6 +310,25 @@ def validate_highlights(highlights):
                     or any(type(value) is not int or not 0 <= value <= 10_000 for value in rect)
                     or rect[0] >= rect[2] or rect[1] >= rect[3]):
                 abort(400, 'Invalid PDF highlight coordinates.')
+
+
+def validate_notes(notes):
+    if not isinstance(notes, dict):
+        abort(400, 'Invalid notebook.')
+    for key, entry in notes.items():
+        if not BOOK_ID.fullmatch(key):
+            abort(400, 'Invalid note ID.')
+        if entry is None:
+            continue
+        if not isinstance(entry, dict) or entry.keys() != {'page', 'quote', 'text', 'created'}:
+            abort(400, 'Invalid note.')
+        quote, text = entry['quote'], entry['text']
+        if (type(entry['page']) is not int or not 1 <= entry['page'] <= 1_000_000
+                or type(entry['created']) is not int or not 0 <= entry['created'] <= 2**53 - 1
+                or not isinstance(quote, str) or len(quote) > 6000
+                or not isinstance(text, str) or len(text) > 4000
+                or not (quote.strip() or text.strip())):
+            abort(400, 'Invalid note.')
 
 
 def validate_patch(patch):
@@ -289,15 +345,23 @@ def validate_patch(patch):
         if not valid:
             abort(400, 'Invalid reading settings.')
     for position in patch.get('positions', {}).values():
-        if not isinstance(position, dict) or position.keys() - {'page', 'total', 'marks', 'highlights'}:
+        if not isinstance(position, dict) or position.keys() - {'page', 'total', 'marks', 'highlights', 'notes', 'listening'}:
             abort(400, 'Invalid book position.')
         for key in ('page', 'total'):
             if key in position and (type(position[key]) is not int or not 1 <= position[key] <= 1_000_000):
                 abort(400, 'Invalid page number.')
+        if 'listening' in position:
+            cursor = position['listening']
+            if (not isinstance(cursor, dict) or cursor.keys() != {'page', 'sentence'}
+                    or type(cursor['page']) is not int or not 1 <= cursor['page'] <= 1_000_000
+                    or type(cursor['sentence']) is not int or not 0 <= cursor['sentence'] <= 1_000_000):
+                abort(400, 'Invalid listening position.')
         if 'marks' in position:
             marks = position['marks']
             if not isinstance(marks, list) or any(type(n) is not int or not 1 <= n <= 1_000_000 for n in marks):
                 abort(400, 'Invalid bookmarks.')
+        if 'notes' in position:
+            validate_notes(position['notes'])
         if 'highlights' in position:
             validate_highlights(position['highlights'])
     for key, day in patch.get('days', {}).items():
@@ -329,15 +393,17 @@ def save_progress():
         for book_id, position in patch.get('positions', {}).items():
             if book_id in owned_books:
                 saved_position = state['positions'].setdefault(book_id, {'page': 1, 'marks': []})
-                highlights = position.pop('highlights', {})
-                saved_position.update(position)
-                if highlights:
-                    saved_highlights = saved_position.setdefault('highlights', {})
-                    for key, highlight in highlights.items():
-                        if highlight is None:
-                            saved_highlights.pop(key, None)
+                for field in ('highlights', 'notes'):
+                    changes = position.pop(field, {})
+                    if not changes:
+                        continue
+                    entries = saved_position.setdefault(field, {})
+                    for key, entry in changes.items():
+                        if entry is None:
+                            entries.pop(key, None)
                         else:
-                            saved_highlights[key] = highlight
+                            entries[key] = entry
+                saved_position.update(position)
         for key, day in patch.get('days', {}).items():
             saved = state['days'].setdefault(key, {'seconds': 0, 'done': False})
             saved['seconds'] = max(saved['seconds'], day['seconds'])

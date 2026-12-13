@@ -3,6 +3,17 @@ import { ApiError, saveAccountProgress } from './api'
 import type { Account, ProgressPatch } from './api'
 import type { Position, State } from './types'
 
+function entryChanges<T>(previous: Record<string, T> = {}, current: Record<string, T> = {}) {
+  const changes: Record<string, T | null> = {}
+  for (const [id, entry] of Object.entries(current)) {
+    if (entry !== previous[id]) changes[id] = entry
+  }
+  for (const id of Object.keys(previous)) {
+    if (!(id in current)) changes[id] = null
+  }
+  return Object.keys(changes).length ? changes : undefined
+}
+
 function progressPatch(saved: State, current: State): ProgressPatch {
   const patch: ProgressPatch = {}
   if (saved.settings !== current.settings) {
@@ -16,19 +27,17 @@ function progressPatch(saved: State, current: State): ProgressPatch {
   for (const [id, position] of Object.entries(current.positions)) {
     const previous = saved.positions[id]
     if (previous === position) continue
-    const { highlights, ...reading } = position
+    const { highlights, notes, ...reading } = position
     const changes: NonNullable<ProgressPatch['positions']>[string] = Object.fromEntries(
       Object.entries(reading).filter(([key, value]) => value !== previous?.[key as keyof Position]),
     )
     if (highlights !== previous?.highlights) {
-      const entries: NonNullable<typeof changes.highlights> = {}
-      for (const [key, highlight] of Object.entries(highlights ?? {})) {
-        if (highlight !== previous?.highlights?.[key]) entries[key] = highlight
-      }
-      for (const key of Object.keys(previous?.highlights ?? {})) {
-        if (!highlights?.[key]) entries[key] = null
-      }
-      if (Object.keys(entries).length) changes.highlights = entries
+      const delta = entryChanges(previous?.highlights, highlights)
+      if (delta) changes.highlights = delta
+    }
+    if (notes !== previous?.notes) {
+      const delta = entryChanges(previous?.notes, notes)
+      if (delta) changes.notes = delta
     }
     if (Object.keys(changes).length) positions[id] = changes
   }
